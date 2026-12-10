@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TextToWorld AI — Imagine It. Describe It. Explore It.</title>
+  <meta name="description" content="Convert natural-language text descriptions into interactive 3D environments in your browser with Three.js and AI." />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/three.module.js",
+        "three/addons/controls/OrbitControls.js": "/vendor/three/controls/OrbitControls.js",
+        "three/addons/exporters/GLTFExporter.js": "/vendor/three/exporters/GLTFExporter.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Ambient Background Orbs -->
+  <div class="bg-ambient" aria-hidden="true">
+    <div class="orb orb-purple"></div>
+    <div class="orb orb-cyan"></div>
+    <div class="orb orb-violet"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
+  <!-- Top Navigation -->
+  <header class="navbar glass">
+    <div class="nav-inner">
+      <a href="#home" class="brand" id="brand-home-link">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="ttwGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#a855f7" />
+                <stop offset="50%" stop-color="#6366f1" />
+                <stop offset="100%" stop-color="#06b6d4" />
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="36" height="36" rx="10" fill="url(#ttwGrad)" fill-opacity="0.18" stroke="url(#ttwGrad)" stroke-width="2" />
+            <path d="M20 8L30 14V26L20 32L10 26V14L20 8Z" stroke="url(#ttwGrad)" stroke-width="2" stroke-linejoin="round" />
+            <path d="M20 8V20M20 20L30 14M20 20L10 14M20 20V32" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">TextToWorld <span class="gradient-text">AI</span></span>
+          <span class="brand-tag">3D World Engine</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main navigation">
+        <button class="nav-btn active" data-view="home" id="nav-home">
+          <span class="nav-icon">✦</span> Home
+        </button>
+        <button class="nav-btn" data-view="studio" id="nav-studio">
+          <span class="nav-icon">◈</span> 3D Studio
+        </button>
+        <button class="nav-btn" data-view="creations" id="nav-creations">
+          <span class="nav-icon">◫</span> My Creations
+          <span class="badge-count" id="creations-count">0</span>
+        </button>
+      </nav>
+
+      <div class="nav-status">
+        <span class="status-pill" id="ai-status-pill" title="Backend AI Engine Status">
+          <span class="pulse-dot"></span>
+          <span id="ai-status-text">Checking AI...</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Main Content -->
+  <main class="main-shell">
+    <!-- ==================== HOME VIEW ==================== -->
+    <section id="home-view" class="view active">
+      <div class="hero-section">
+        <div class="hero-pill glass">
+          <span class="sparkle">✦</span>
+          Real-Time WebGL 3D Scene Generation
+        </div>
+        <h1 class="hero-title">
+          Imagine It. Describe It. <span class="gradient-text">Explore It.</span>
+        </h1>
+        <p class="hero-subtitle">
+          Transform your imagination into immersive 3D worlds. Describe any environment in plain English, pick an artistic style, and step inside a live interactive 3D world in seconds.
+        </p>
+
+        <!-- AI World Generator Card -->
+        <div class="generator-card glass-strong">
+          <div class="generator-header">
+            <label for="prompt-input" class="generator-label">Describe Your World</label>
+            <div class="generator-actions-top">
+              <button type="button" class="btn-ghost btn-sm" id="btn-random-prompt">
+                🎲 Surprise Prompt
+              </button>
+              <label class="btn-ghost btn-sm upload-label">
+                📂 Import JSON
+                <input type="file" id="home-import-json" accept=".json,application/json" hidden />
+              </label>
+            </div>
+          </div>
+
+          <textarea
+            id="prompt-input"
+            class="prompt-textarea"
+            rows="3"
+            maxlength="1000"
+            placeholder="e.g., A fantasy island with waterfalls and castles, floating crystals, and warm golden sunset light..."
+          >A fantasy island with waterfalls and castles.</textarea>
+
+          <div class="style-selector-wrap">
+            <div class="style-label">Choose Visual Style</div>
+            <div class="style-chips" id="style-chips" role="radiogroup" aria-label="World Visual Style">
+              <button type="button" class="style-chip" data-style="Realistic">🌍 Realistic</button>
+              <button type="button" class="style-chip active" data-style="Fantasy">✨ Fantasy</button>
+              <button type="button" class="style-chip" data-style="Cartoon">🎨 Cartoon</button>
+              <button type="button" class="style-chip" data-style="Cyberpunk">⚡ Cyberpunk</button>
+              <button type="button" class="style-chip" data-style="Sci-fi">🚀 Sci-fi</button>
+              <button type="button" class="style-chip" data-style="Medieval">🏰 Medieval</button>
+              <button type="button" class="style-chip" data-style="Anime">🌸 Anime</button>
+            </div>
+          </div>
+
+          <div class="generator-footer">
+            <div class="prompt-hint" id="prompt-char-count">45 / 1000 characters</div>
+            <button type="button" class="btn-primary btn-generate" id="btn-generate-world">
+              <span class="btn-glow"></span>
+              <span class="btn-icon">✦</span>
+              <span>Generate World</span>
+            </button>
+          </div>
+
+          <!-- Example Prompts -->
+          <div class="examples-wrap">
+            <span class="examples-label">Try an example:</span>
+            <div class="example-pills" id="example-prompts">
+              <button type="button" class="example-pill" data-prompt="A fantasy island with waterfalls and castles." data-style="Fantasy">
+                🏝️ Fantasy island with waterfalls & castles
+              </button>
+              <button type="button" class="example-pill" data-prompt="A futuristic city with flying cars." data-style="Cyberpunk">
+                🌆 Futuristic city with flying cars
+              </button>
+              <button type="button" class="example-pill" data-prompt="A beautiful village surrounded by mountains." data-style="Medieval">
+                🏔️ Village surrounded by mountains
+              </button>
+              <button type="button" class="example-pill" data-prompt="An abandoned haunted mansion." data-style="Fantasy">
+                🏚️ Abandoned haunted mansion
+              </button>
+              <button type="button" class="example-pill" data-prompt="A realistic beach during sunset." data-style="Realistic">
+                🌅 Realistic beach during sunset
+              </button>
+              <button type="button" class="example-pill" data-prompt="A magical forest with glowing trees." data-style="Anime">
+                🌲 Magical forest with glowing trees
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Featured Generated Worlds -->
+      <section class="featured-section">
+        <div class="section-header">
+          <div>
+            <h2>Featured Generated Worlds</h2>
+            <p>Click any showcase world to launch it immediately inside the interactive 3D explorer.</p>
+          </div>
+          <button type="button" class="btn-secondary btn-sm" id="btn-open-studio-empty">
+            Open 3D Studio →
+          </button>
+        </div>
+
+        <div class="featured-grid" id="featured-grid">
+          <!-- Populated dynamically from /api/featured -->
+          <div class="skeleton-card glass"></div>
+          <div class="skeleton-card glass"></div>
+          <div class="skeleton-card glass"></div>
+        </div>
+      </section>
+
+      <!-- Capabilities Strip -->
+      <section class="features-strip">
+        <div class="feature-card glass">
+          <div class="feature-icon">🎮</div>
+          <h3>Orbit & First-Person</h3>
+          <p>360° camera rotation, smooth zoom, mouse drag, and WASD first-person exploration across procedural terrain.</p>
+        </div>
+        <div class="feature-card glass">
+          <div class="feature-icon">🪄</div>
+          <h3>Live AI & Direct Editing</h3>
+          <p>Add, move, color, or regenerate 3D objects, switch Day/Night lighting, or edit worlds via text instructions.</p>
+        </div>
+        <div class="feature-card glass">
+          <div class="feature-icon">📦</div>
+          <h3>Export GLB / GLTF & Share</h3>
+          <p>Download real 3D models in GLB/GLTF format, export JSON scene specs, or save and share to My Creations.</p>
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== 3D STUDIO VIEW ==================== -->
+    <section id="studio-view" class="view">
+      <div class="studio-layout">
+        <!-- Interactive WebGL 3D Viewport -->
+        <div class="viewport-container glass" id="viewport-container">
+          <canvas id="world-canvas"></canvas>
+
+          <!-- Top-left HUD -->
+          <div class="hud-top-left glass">
+            <div class="hud-title-row">
+              <span class="hud-style-badge" id="hud-style-badge">Fantasy</span>
+              <span class="hud-mode-badge" id="hud-ai-badge">Demo AI</span>
+            </div>
+            <h2 class="hud-world-title" id="hud-world-title">Emerald Skyfall Isle</h2>
+            <div class="hud-meta" id="hud-world-meta">0 buildings • 0 objects • Clear</div>
+          </div>
+
+          <!-- Top-right Viewport Controls -->
+          <div class="hud-top-right">
+            <button type="button" class="hud-btn glass" id="btn-toggle-daynight" title="Toggle Day / Sunset / Night">
+              <span id="daynight-icon">☀️</span>
+              <span id="daynight-label">Day</span>
+            </button>
+            <button type="button" class="hud-btn glass" id="btn-toggle-fps" title="Toggle Orbit / First-Person Walk (F)">
+              <span id="fps-icon">🧭</span>
+              <span id="fps-label">Orbit 360°</span>
+            </button>
+            <button type="button" class="hud-btn glass" id="btn-reset-camera" title="Reset Camera View (R)">
+              🎯 Reset
+            </button>
+            <button type="button" class="hud-btn glass" id="btn-fullscreen" title="Toggle Fullscreen">
+              ⛶ Fullscreen
+            </button>
+            <button type="button" class="hud-btn glass mobile-panel-toggle" id="btn-toggle-panel" title="Toggle Editor Panel">
+              ⚙ Edit
+            </button>
+          </div>
+
+          <!-- First-Person Crosshair -->
+          <div class="fps-crosshair" id="fps-crosshair" aria-hidden="true">
+            <span></span>
+          </div>
+
+          <!-- Bottom-left Controls Help -->
+          <div class="hud-bottom-left glass" id="hud-controls-help">
+            <span><strong>Drag:</strong> Rotate 360°</span>
+            <span><strong>Scroll:</strong> Zoom</span>
+            <span><strong>WASD / Arrows:</strong> Move</span>
+            <span><strong>Space / E:</strong> Up / Down</span>
+            <span><strong>Click 3D Object:</strong> Select & Edit</span>
+          </div>
+
+          <!-- Loading Overlay -->
+          <div class="loading-overlay" id="loading-overlay" hidden>
+            <div class="loader-card glass-strong">
+              <div class="orbital-spinner">
+                <div class="ring ring-1"></div>
+                <div class="ring ring-2"></div>
+                <div class="core"></div>
+              </div>
+              <h3 id="loading-title">Generating 3D World...</h3>
+              <p id="loading-status">Interpreting natural language into terrain, architecture & lighting</p>
+              <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Studio Side Panel -->
+        <aside class="studio-panel glass-strong" id="studio-panel">
+          <div class="panel-tabs" role="tablist">
+            <button type="button" class="panel-tab active" data-tab="tab-ai">✦ AI Edit</button>
+            <button type="button" class="panel-tab" data-tab="tab-objects">◈ Objects</button>
+            <button type="button" class="panel-tab" data-tab="tab-env">☀ Sky & Env</button>
+            <button type="button" class="panel-tab" data-tab="tab-export">💾 Save</button>
+          </div>
+
+          <!-- TAB 1: AI Modify & New Prompt -->
+          <div class="panel-body active" id="tab-ai">
+            <div class="panel-section">
+              <h3>Modify World with AI</h3>
+              <p class="panel-desc">Describe changes in plain English to update lighting, weather, buildings, or objects.</p>
+              <textarea
+                id="modify-input"
+                class="panel-textarea"
+                rows="3"
+                placeholder="e.g., Make it night with glowing purple crystals and snow..."
+              ></textarea>
+              <div class="quick-mod-pills">
+                <button type="button" class="mini-pill" data-mod="Make it night with fireflies">🌙 Night + Fireflies</button>
+                <button type="button" class="mini-pill" data-mod="Switch to warm sunset lighting">🌅 Sunset</button>
+                <button type="button" class="mini-pill" data-mod="Add 5 glowing crystals">💎 +5 Crystals</button>
+                <button type="button" class="mini-pill" data-mod="Add heavy snow">❄️ Add Snow</button>
+                <button type="button" class="mini-pill" data-mod="Add a castle">🏰 +Castle</button>
+              </div>
+              <button type="button" class="btn-primary w-full" id="btn-apply-modify">
+                ✦ Apply AI Instruction
+              </button>
+            </div>
+
+            <div class="panel-section">
+              <h3>New World From Scratch</h3>
+              <textarea
+                id="studio-new-prompt"
+                class="panel-textarea"
+                rows="2"
+                placeholder="Describe a brand new 3D world..."
+              ></textarea>
+              <div class="inline-row">
+                <select id="studio-style-select" class="panel-select" aria-label="Style">
+                  <option value="Fantasy">Fantasy</option>
+                  <option value="Realistic">Realistic</option>
+                  <option value="Cartoon">Cartoon</option>
+                  <option value="Cyberpunk">Cyberpunk</option>
+                  <option value="Sci-fi">Sci-fi</option>
+                  <option value="Medieval">Medieval</option>
+                  <option value="Anime">Anime</option>
+                </select>
+                <button type="button" class="btn-secondary" id="btn-studio-generate">Generate</button>
+              </div>
+            </div>
+
+            <div class="panel-section scene-summary-box">
+              <h3>AI Scene Breakdown</h3>
+              <div id="scene-breakdown" class="breakdown-grid"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: World Object Editor -->
+          <div class="panel-body" id="tab-objects">
+            <div class="panel-section">
+              <h3>Add 3D Object or Building</h3>
+              <div class="inline-row">
+                <select id="add-entity-type" class="panel-select" aria-label="Choose object type">
+                  <optgroup label="Nature & Props">
+                    <option value="obj:tree">🌳 Tree</option>
+                    <option value="obj:glowing_tree">✨ Glowing Tree</option>
+                    <option value="obj:pine">🌲 Pine Tree</option>
+                    <option value="obj:palm">🌴 Palm Tree</option>
+                    <option value="obj:crystal">💎 Glowing Crystal</option>
+                    <option value="obj:rock">🪨 Boulder / Rock</option>
+                    <option value="obj:mushroom">🍄 Magic Mushroom</option>
+                    <option value="obj:campfire">🔥 Campfire</option>
+                    <option value="obj:fountain">⛲ Fountain</option>
+                    <option value="obj:portal">🌀 Magic Portal</option>
+                    <option value="obj:lantern">🏮 Lantern</option>
+                    <option value="obj:streetlamp">💡 Streetlamp</option>
+                    <option value="obj:flying_car">🛸 Flying Car</option>
+                    <option value="obj:boat">⛵ Boat</option>
+                    <option value="obj:floating_island">🪨 Floating Island</option>
+                    <option value="obj:waterfall">🌊 Waterfall</option>
+                  </optgroup>
+                  <optgroup label="Buildings">
+                    <option value="bldg:cottage">🏡 Cottage</option>
+                    <option value="bldg:castle">🏰 Castle</option>
+                    <option value="bldg:tower">🗼 Stone Tower</option>
+                    <option value="bldg:mansion">🏚️ Mansion</option>
+                    <option value="bldg:skyscraper">🏙️ Skyscraper</option>
+                    <option value="bldg:cyber_tower">⚡ Cyber Tower</option>
+                    <option value="bldg:dome">🛸 Sci-Fi Dome</option>
+                    <option value="bldg:windmill">🌬️ Windmill</option>
+                    <option value="bldg:lighthouse">🚨 Lighthouse</option>
+                    <option value="bldg:temple">⛩️ Temple</option>
+                    <option value="bldg:bridge">🌉 Bridge</option>
+                    <option value="bldg:ruins">🏛️ Ancient Ruins</option>
+                  </optgroup>
+                </select>
+                <button type="button" class="btn-primary btn-sm" id="btn-add-entity">+ Add</button>
+              </div>
+            </div>
+
+            <!-- Selected Object Inspector -->
+            <div class="panel-section inspector-box" id="selected-inspector">
+              <div class="inspector-header">
+                <h3>Selected Object</h3>
+                <span class="selected-badge" id="selected-name">None selected</span>
+              </div>
+              <p class="panel-desc" id="inspector-hint">Click any object in the 3D scene or choose one below to edit position, scale, color, or regenerate it.</p>
+
+              <div id="inspector-controls" hidden>
+                <div class="slider-group">
+                  <label>Position X <span id="val-pos-x">0</span></label>
+                  <input type="range" id="edit-pos-x" min="-65" max="65" step="0.5" />
+                </div>
+                <div class="slider-group">
+                  <label>Position Y <span id="val-pos-y">0</span></label>
+                  <input type="range" id="edit-pos-y" min="-6" max="35" step="0.5" />
+                </div>
+                <div class="slider-group">
+                  <label>Position Z <span id="val-pos-z">0</span></label>
+                  <input type="range" id="edit-pos-z" min="-65" max="65" step="0.5" />
+                </div>
+                <div class="slider-group">
+                  <label>Scale <span id="val-scale">1.0</span></label>
+                  <input type="range" id="edit-scale" min="0.3" max="3.5" step="0.05" />
+                </div>
+                <div class="slider-group">
+                  <label>Rotation <span id="val-rot">0°</span></label>
+                  <input type="range" id="edit-rot" min="0" max="6.28" step="0.05" />
+                </div>
+                <div class="color-row">
+                  <label>Tint <input type="color" id="edit-obj-color" value="#a855f7" /></label>
+                  <label>Glow <input type="color" id="edit-obj-emissive" value="#22d3ee" /></label>
+                </div>
+                <div class="inspector-actions">
+                  <button type="button" class="btn-secondary btn-sm" id="btn-regen-selected">↻ Regenerate</button>
+                  <button type="button" class="btn-danger btn-sm" id="btn-delete-selected">🗑 Remove</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Scene Outliner -->
+            <div class="panel-section">
+              <h3>Scene Outliner (<span id="outliner-count">0</span>)</h3>
+              <div class="outliner-list" id="outliner-list"></div>
+            </div>
+          </div>
+
+          <!-- TAB 3: Environment, Colors & Lighting -->
+          <div class="panel-body" id="tab-env">
+            <div class="panel-section">
+              <h3>Time of Day & Lighting</h3>
+              <div class="segmented-3">
+                <button type="button" class="seg-btn" data-tod="day">☀️ Day</button>
+                <button type="button" class="seg-btn" data-tod="sunset">🌅 Sunset</button>
+                <button type="button" class="seg-btn" data-tod="night">🌙 Night</button>
+              </div>
+              <div class="slider-group">
+                <label>Sun / Moon Intensity <span id="val-sun-int">1.5</span></label>
+                <input type="range" id="env-sun-intensity" min="0.1" max="3.0" step="0.05" />
+              </div>
+              <div class="slider-group">
+                <label>Ambient Light <span id="val-amb-int">0.7</span></label>
+                <input type="range" id="env-amb-intensity" min="0.1" max="2.0" step="0.05" />
+              </div>
+              <div class="slider-group">
+                <label>Fog Density <span id="val-fog-den">0.008</span></label>
+                <input type="range" id="env-fog-density" min="0" max="0.035" step="0.001" />
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <h3>Weather & Particles</h3>
+              <select id="env-weather" class="panel-select" aria-label="Weather Type">
+                <option value="clear">☀️ Clear</option>
+                <option value="fireflies">✨ Magic Fireflies</option>
+                <option value="sparkles">🌟 Golden Sparkles</option>
+                <option value="rain">🌧️ Rain</option>
+                <option value="neon_rain">⚡ Cyberpunk Neon Rain</option>
+                <option value="snow">❄️ Snowfall</option>
+                <option value="fog">🌫️ Dense Mist</option>
+                <option value="embers">🔥 Glowing Embers</option>
+              </select>
+            </div>
+
+            <div class="panel-section">
+              <h3>Environment Colors</h3>
+              <div class="color-grid">
+                <label>Ground <input type="color" id="color-ground" /></label>
+                <label>Water <input type="color" id="color-water" /></label>
+                <label>Sky Top <input type="color" id="color-sky-top" /></label>
+                <label>Horizon <input type="color" id="color-sky-bottom" /></label>
+                <label>Fog <input type="color" id="color-fog" /></label>
+                <label>Accent <input type="color" id="color-accent" /></label>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="toggle-water" checked />
+                <span>Show Ocean / Water Plane</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- TAB 4: Save, Share & Export -->
+          <div class="panel-body" id="tab-export">
+            <div class="panel-section">
+              <h3>Save & Share World</h3>
+              <label class="field-label" for="world-title-input">World Title</label>
+              <input type="text" id="world-title-input" class="panel-input" placeholder="Enter world name..." />
+              <div class="stack-actions">
+                <button type="button" class="btn-primary w-full" id="btn-save-world">
+                  💾 Save World to My Creations
+                </button>
+                <button type="button" class="btn-secondary w-full" id="btn-share-world">
+                  🔗 Copy Shareable World Link
+                </button>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <h3>Download 3D Model & Scene</h3>
+              <p class="panel-desc">Export the live Three.js 3D geometry for Blender, Unity, Unreal, or web viewers.</p>
+              <div class="stack-actions">
+                <button type="button" class="btn-secondary w-full" id="btn-export-glb">
+                  📦 Download 3D Model (.glb)
+                </button>
+                <button type="button" class="btn-secondary w-full" id="btn-export-gltf">
+                  🧩 Download 3D Model (.gltf)
+                </button>
+                <button type="button" class="btn-ghost w-full" id="btn-export-json">
+                  📄 Export Scene JSON (.json)
+                </button>
+                <label class="btn-ghost w-full upload-label center-btn">
+                  📂 Import Scene JSON
+                  <input type="file" id="studio-import-json" accept=".json,application/json" hidden />
+                </label>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== MY CREATIONS VIEW ==================== -->
+    <section id="creations-view" class="view">
+      <div class="creations-header">
+        <div>
+          <h1>My Creations</h1>
+          <p>Your saved 3D worlds, synced with Supabase (when configured) and local browser storage.</p>
+        </div>
+        <div class="creations-toolbar">
+          <input type="search" id="creations-search" class="panel-input" placeholder="Search saved worlds..." />
+          <select id="creations-filter-style" class="panel-select" aria-label="Filter by style">
+            <option value="all">All Styles</option>
+            <option value="Realistic">Realistic</option>
+            <option value="Fantasy">Fantasy</option>
+            <option value="Cartoon">Cartoon</option>
+            <option value="Cyberpunk">Cyberpunk</option>
+            <option value="Sci-fi">Sci-fi</option>
+            <option value="Medieval">Medieval</option>
+            <option value="Anime">Anime</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="creations-grid" id="creations-grid">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
